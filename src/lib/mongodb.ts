@@ -62,7 +62,7 @@ const mongoCache: GlobalMongoCache =
  * connection cap.
  */
 async function getMongoClient(): Promise<MongoClient> {
-  const uri = process.env.MONGODB_URI;
+  const uri = process.env.MONGODB_URI?.trim();
   if (!uri) {
     throw new Error(
       "MONGODB_URI is not set. Add it to .env.local to connect to MongoDB.",
@@ -74,9 +74,14 @@ async function getMongoClient(): Promise<MongoClient> {
       maxPoolSize: 5,
       minPoolSize: 0,
       maxIdleTimeMS: 10_000,
-      serverSelectionTimeoutMS: 5_000,
+      serverSelectionTimeoutMS: 10_000,
     });
-    mongoCache.clientPromise = client.connect();
+    // Clear the cached promise on failure so a transient cold-start error
+    // doesn't permanently poison this serverless container.
+    mongoCache.clientPromise = client.connect().catch((err) => {
+      mongoCache.clientPromise = undefined;
+      throw err;
+    });
   }
 
   return mongoCache.clientPromise;
