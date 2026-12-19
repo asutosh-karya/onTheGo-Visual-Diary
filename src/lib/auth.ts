@@ -11,10 +11,12 @@ import { NextResponse, type NextRequest } from "next/server";
  * in this single module makes it easy to swap in real accounts later.
  */
 
-/** Only this Google account is permitted to access the diary via Google OAuth. */
-export const ALLOWED_GOOGLE_EMAIL = (
-  process.env.ALLOWED_GOOGLE_EMAIL ?? "your-email@gmail.com"
-)
+/**
+ * The only Google account permitted to access the diary via Google OAuth.
+ * Read exclusively from the `ALLOWED_GOOGLE_EMAIL` environment variable. If it
+ * is unset, every Google sign-in is rejected.
+ */
+export const ALLOWED_GOOGLE_EMAIL = (process.env.ALLOWED_GOOGLE_EMAIL ?? "")
   .trim()
   .toLowerCase();
 
@@ -25,7 +27,7 @@ const DEV_FALLBACK_SECRET = "keepsake-dev-only-secret-do-not-use-in-prod";
 
 /** Returns true only if the verified Google email matches the sole allowed owner. */
 export function isAllowedGoogleEmail(email: string | undefined): boolean {
-  if (!email) return false;
+  if (!email || !ALLOWED_GOOGLE_EMAIL) return false;
   return constantTimeEquals(email.trim().toLowerCase(), ALLOWED_GOOGLE_EMAIL);
 }
 

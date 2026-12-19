@@ -21,7 +21,7 @@ interface GoogleUserInfo {
  * GET /api/auth/google/callback
  *
  * Exchanges the Google authorization code for an access token, verifies the
- * user's email against the sole allowed owner (`your-email@gmail.com`),
+ * user's email against the sole allowed owner (`ALLOWED_GOOGLE_EMAIL` env var),
  * and sets the signed HttpOnly session cookie on success.
  */
 export async function GET(request: NextRequest) {

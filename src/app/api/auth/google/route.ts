@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  ALLOWED_GOOGLE_EMAIL,
   OAUTH_STATE_COOKIE_NAME,
   isGoogleOAuthConfigured,
 } from "@/lib/auth";
@@ -29,7 +28,6 @@ export async function GET(request: NextRequest) {
   googleAuthUrl.searchParams.set("scope", "openid email profile");
   googleAuthUrl.searchParams.set("state", state);
   googleAuthUrl.searchParams.set("prompt", "select_account");
-  googleAuthUrl.searchParams.set("login_hint", ALLOWED_GOOGLE_EMAIL);
 
   const response = NextResponse.redirect(googleAuthUrl);
   response.cookies.set({

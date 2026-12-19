@@ -8,7 +8,7 @@ import { usePreferences } from "@/components/PreferencesProvider";
 
 const OAUTH_ERROR_MESSAGES: Record<string, string> = {
   unauthorized_email:
-    "Access denied. Only your-email@gmail.com is allowed to open this diary.",
+    "Access denied. This Google account is not allowed to open this diary.",
   google_not_configured:
     "Google Sign-In is not configured yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to .env.local.",
   oauth_cancelled: "Google sign-in was cancelled.",
@@ -276,7 +276,7 @@ function LoginFormContent() {
 
 /**
  * Warm, glassmorphic login screen for Keepsake with Google OAuth (restricted to
- * `your-email@gmail.com`) and local credential fallback.
+ * the `ALLOWED_GOOGLE_EMAIL` account) and local credential fallback.
  */
 export default function LoginPage() {
   return (
