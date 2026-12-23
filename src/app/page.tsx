@@ -60,6 +60,11 @@ const ExportPdfModal = dynamic(
   { ssr: false },
 );
 
+const EditMemoryModal = dynamic(
+  () => import("@/components/EditMemoryModal").then((m) => m.EditMemoryModal),
+  { ssr: false },
+);
+
 /**
  * Keepsake Home — Warm Customizable Timeline Deck
  *
@@ -86,6 +91,7 @@ export default function TimelinePage() {
   const [mapRefreshKey, setMapRefreshKey] = useState(0);
   // Set when the book was opened from the map; otherwise it shows the timeline.
   const [mapBook, setMapBook] = useState<Memory[] | null>(null);
+  const [editingMemory, setEditingMemory] = useState<Memory | null>(null);
   const [bookAutoPlay, setBookAutoPlay] = useState(false);
   const [needsCredentialSetup, setNeedsCredentialSetup] = useState(false);
   const [activeBookIndex, setActiveBookIndex] = useState<number | null>(null);
@@ -174,6 +180,16 @@ export default function TimelinePage() {
 
   function handleCreated(memory: Memory) {
     setMemories((prev) => [memory, ...prev]);
+  }
+
+  function handleUpdated(updated: Memory) {
+    setMemories((prev) =>
+      prev.map((m) => (m.id === updated.id ? updated : m)),
+    );
+    setMapBook((prev) =>
+      prev ? prev.map((m) => (m.id === updated.id ? updated : m)) : null,
+    );
+    setMapRefreshKey((key) => key + 1);
   }
 
   function handleDeleted(id: string) {
@@ -544,6 +560,13 @@ export default function TimelinePage() {
         onChangeIndex={(idx) => setActiveBookIndex(idx)}
         onClose={handleCloseBook}
         onDeleted={handleDeleted}
+        onEdit={(memory) => setEditingMemory(memory)}
+      />
+
+      <EditMemoryModal
+        memory={editingMemory}
+        onClose={() => setEditingMemory(null)}
+        onUpdated={handleUpdated}
       />
     </div>
   );

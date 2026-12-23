@@ -22,6 +22,7 @@ import {
   Play,
   Pause,
   Download,
+  Pencil,
 } from "lucide-react";
 import { buildGoogleMapsUrl } from "@/lib/geocoding";
 import { downloadMemoryCard } from "@/lib/exportDiary";
@@ -37,6 +38,7 @@ interface PictureBookModalProps {
   onChangeIndex: (index: number) => void;
   onClose: () => void;
   onDeleted: (id: string) => void;
+  onEdit?: (memory: Memory) => void;
   /** When true, playback starts automatically each time the book is opened. */
   autoPlayOnOpen?: boolean;
 }
@@ -76,6 +78,7 @@ export function PictureBookModal({
   onChangeIndex,
   onClose,
   onDeleted,
+  onEdit,
   autoPlayOnOpen = false,
 }: PictureBookModalProps) {
   const isOpen = activeIndex !== null && memories[activeIndex] !== undefined;
@@ -439,6 +442,21 @@ export function PictureBookModal({
                   <Download className="h-4 w-4" />
                 )}
               </button>
+
+              {onEdit && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsSlideshow(false);
+                    onEdit(activeMemory);
+                  }}
+                  aria-label="Edit memory"
+                  title="Edit memory details"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white/80 backdrop-blur-md transition hover:bg-white/25 hover:text-white"
+                >
+                  <Pencil className="h-4 w-4" />
+                </button>
+              )}
 
               <button
                 type="button"
