@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { ExternalLink, MapPin, Music } from "lucide-react";
+import { Download, ExternalLink, Loader2, MapPin, Music, X } from "lucide-react";
 import { buildGoogleMapsUrl } from "@/lib/geocoding";
+import { downloadMemoryCard } from "@/lib/exportDiary";
 import {
   acquirePictureBlobUrl,
   releasePictureBlobUrl,
@@ -43,6 +44,8 @@ export default function PolaroidCard({
   const [isNearViewport, setIsNearViewport] = useState(false);
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [imageLoaded, setImageLoaded] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadFailed, setDownloadFailed] = useState(false);
 
   // Viewport-gated lazy loading via IntersectionObserver.
   useEffect(() => {
@@ -244,6 +247,36 @@ export default function PolaroidCard({
             {memory.mood}
           </div>
         )}
+
+        {/* Download card image (does not open the Picture Book) */}
+        <button
+          type="button"
+          aria-label="Download this memory as a card image"
+          title="Download card image (PNG)"
+          disabled={downloading}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (downloading) return;
+            setDownloading(true);
+            setDownloadFailed(false);
+            downloadMemoryCard(memory)
+              .catch(() => {
+                setDownloadFailed(true);
+                window.setTimeout(() => setDownloadFailed(false), 2500);
+              })
+              .finally(() => setDownloading(false));
+          }}
+          onKeyDown={(e) => e.stopPropagation()}
+          className="absolute top-2.5 right-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md transition hover:bg-black/70 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 disabled:opacity-60"
+        >
+          {downloading ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : downloadFailed ? (
+            <X className="h-3.5 w-3.5 text-rose-300" />
+          ) : (
+            <Download className="h-3.5 w-3.5" />
+          )}
+        </button>
       </div>
 
       {/* Card Footer: Date, Google Maps Location Link & Thought Snippet */}
@@ -281,7 +314,8 @@ export default function PolaroidCard({
 
         {memory.thoughts ? (
           <p
-            className={`${isCompact ? "line-clamp-1" : "line-clamp-2"} ${thoughtSizeClass}`}
+            title={memory.thoughts}
+            className={`${isCompact ? "line-clamp-1" : "line-clamp-2"} break-words [overflow-wrap:anywhere] ${thoughtSizeClass}`}
             style={{ fontFamily: "var(--font-diary)" }}
           >
             {memory.thoughts}

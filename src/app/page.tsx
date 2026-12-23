@@ -14,6 +14,8 @@ import {
   Sun,
   Moon,
   Palette,
+  Play,
+  FileDown,
 } from "lucide-react";
 import PolaroidCard from "@/components/PolaroidCard";
 import { usePreferences } from "@/components/PreferencesProvider";
@@ -47,6 +49,11 @@ const FirstTimeSetupModal = dynamic(
   { ssr: false },
 );
 
+const ExportPdfModal = dynamic(
+  () => import("@/components/ExportPdfModal").then((m) => m.ExportPdfModal),
+  { ssr: false },
+);
+
 /**
  * Keepsake Home — Warm Customizable Timeline Deck
  *
@@ -68,6 +75,8 @@ export default function TimelinePage() {
 
   const [captureOpen, setCaptureOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [bookAutoPlay, setBookAutoPlay] = useState(false);
   const [needsCredentialSetup, setNeedsCredentialSetup] = useState(false);
   const [activeBookIndex, setActiveBookIndex] = useState<number | null>(null);
   const [health, setHealth] = useState<StorageHealthResponse | null>(null);
@@ -166,6 +175,17 @@ export default function TimelinePage() {
     });
   }
 
+  function handleStartSlideshow() {
+    if (memories.length < 2) return;
+    setBookAutoPlay(true);
+    setActiveBookIndex(0);
+  }
+
+  function handleCloseBook() {
+    setActiveBookIndex(null);
+    setBookAutoPlay(false);
+  }
+
   const deckContainerClass =
     preferences.deckView === "masonry"
       ? "columns-1 gap-6 sm:columns-2 lg:columns-3"
@@ -245,6 +265,41 @@ export default function TimelinePage() {
                   <span className="hidden sm:inline">Light</span>
                 </>
               )}
+            </button>
+
+            {/* Slideshow Button */}
+            <button
+              type="button"
+              onClick={handleStartSlideshow}
+              disabled={memories.length < 2}
+              title="Play a slideshow of your memories in Picture Book mode"
+              aria-label="Play slideshow"
+              className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition hover:opacity-85 disabled:opacity-40"
+              style={{
+                backgroundColor: "var(--surface-card)",
+                borderColor: "var(--border-warm)",
+                color: "var(--ink-primary)",
+              }}
+            >
+              <Play className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Slideshow</span>
+            </button>
+
+            {/* Picture Book PDF Export Button */}
+            <button
+              type="button"
+              onClick={() => setExportOpen(true)}
+              title="Download a Picture Book PDF for a date range"
+              aria-label="Download Picture Book PDF"
+              className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition hover:opacity-85"
+              style={{
+                backgroundColor: "var(--surface-card)",
+                borderColor: "var(--border-warm)",
+                color: "var(--ink-primary)",
+              }}
+            >
+              <FileDown className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">PDF</span>
             </button>
 
             {/* Customize Style Button */}
@@ -436,11 +491,14 @@ export default function TimelinePage() {
         onCompleted={() => setNeedsCredentialSetup(false)}
       />
 
+      <ExportPdfModal open={exportOpen} onClose={() => setExportOpen(false)} />
+
       <PictureBookModal
         memories={memories}
         activeIndex={activeBookIndex}
+        autoPlayOnOpen={bookAutoPlay}
         onChangeIndex={(idx) => setActiveBookIndex(idx)}
-        onClose={() => setActiveBookIndex(null)}
+        onClose={handleCloseBook}
         onDeleted={handleDeleted}
       />
     </div>

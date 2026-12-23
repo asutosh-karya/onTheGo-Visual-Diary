@@ -13,8 +13,12 @@ import {
   Trash2,
   Loader2,
   ExternalLink,
+  Play,
+  Pause,
+  Download,
 } from "lucide-react";
 import { buildGoogleMapsUrl } from "@/lib/geocoding";
+import { downloadMemoryCard } from "@/lib/exportDiary";
 import {
   acquirePictureBlobUrl,
   releasePictureBlobUrl,
@@ -27,7 +31,12 @@ interface PictureBookModalProps {
   onChangeIndex: (index: number) => void;
   onClose: () => void;
   onDeleted: (id: string) => void;
+  /** When true, playback starts automatically each time the book is opened. */
+  autoPlayOnOpen?: boolean;
 }
+
+/** How long each spread stays on screen during a slideshow, in ms. */
+const SLIDESHOW_INTERVAL_MS = 4500;
 
 /** Format full date & time for the Picture Book spread header. */
 function formatFullDate(iso: string): string {
@@ -61,6 +70,7 @@ export function PictureBookModal({
   onChangeIndex,
   onClose,
   onDeleted,
+  autoPlayOnOpen = false,
 }: PictureBookModalProps) {
   const isOpen = activeIndex !== null && memories[activeIndex] !== undefined;
   const activeMemory = isOpen ? memories[activeIndex] : null;
@@ -72,6 +82,9 @@ export function PictureBookModal({
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [isSlideshow, setIsSlideshow] = useState(false);
+  const [downloadingCard, setDownloadingCard] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const fadeTimerRef = useRef<number | null>(null);
@@ -81,27 +94,87 @@ export function PictureBookModal({
 
   const goPrev = useCallback(() => {
     if (!hasPrev || activeIndex === null) return;
+    setIsSlideshow(false);
     setDirection(-1);
     onChangeIndex(activeIndex - 1);
   }, [hasPrev, activeIndex, onChangeIndex]);
 
   const goNext = useCallback(() => {
     if (!hasNext || activeIndex === null) return;
+    setIsSlideshow(false);
     setDirection(1);
     onChangeIndex(activeIndex + 1);
   }, [hasNext, activeIndex, onChangeIndex]);
 
-  // Keyboard navigation (Escape, ArrowLeft, ArrowRight)
+  const toggleSlideshow = useCallback(() => {
+    setIsSlideshow((prev) => !prev);
+  }, []);
+
+  // Start (or stop) the slideshow whenever the book opens/closes.
+  useEffect(() => {
+    if (isOpen && autoPlayOnOpen) {
+      setIsSlideshow(memories.length > 1);
+    }
+    if (!isOpen) {
+      setIsSlideshow(false);
+      setDownloadError(null);
+    }
+    // Only react to open/close transitions, not every slide change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, autoPlayOnOpen]);
+
+  // Slideshow autoplay: advance on a timer, looping back to the first memory.
+  // Manual navigation (arrows, keys, swipe) pauses playback via goPrev/goNext.
+  useEffect(() => {
+    if (!isSlideshow || !isOpen || activeIndex === null) return;
+    if (memories.length < 2) {
+      setIsSlideshow(false);
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      setDirection(1);
+      onChangeIndex(
+        activeIndex >= memories.length - 1 ? 0 : activeIndex + 1,
+      );
+    }, SLIDESHOW_INTERVAL_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [isSlideshow, isOpen, activeIndex, memories.length, onChangeIndex]);
+
+  async function handleDownloadCard() {
+    if (!activeMemory || downloadingCard) return;
+    setDownloadingCard(true);
+    setDownloadError(null);
+    try {
+      await downloadMemoryCard(activeMemory);
+    } catch {
+      setDownloadError("Could not render this card. Please try again.");
+    } finally {
+      setDownloadingCard(false);
+    }
+  }
+
+  // Keyboard navigation (Escape, ArrowLeft, ArrowRight, Space = slideshow)
   useEffect(() => {
     if (!isOpen) return;
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
       if (e.key === "ArrowLeft") goPrev();
       if (e.key === "ArrowRight") goNext();
+      if (
+        e.key === " " &&
+        !(e.target instanceof HTMLButtonElement) &&
+        !(e.target instanceof HTMLInputElement) &&
+        !(e.target instanceof HTMLTextAreaElement)
+      ) {
+        e.preventDefault();
+        toggleSlideshow();
+      }
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose, goPrev, goNext]);
+  }, [isOpen, onClose, goPrev, goNext, toggleSlideshow]);
 
   // Acquire & release decoded Blob URL for the active memory
   useEffect(() => {
@@ -289,6 +362,40 @@ export function PictureBookModal({
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                onClick={toggleSlideshow}
+                disabled={memories.length < 2}
+                aria-label={isSlideshow ? "Pause slideshow" : "Play slideshow"}
+                title={
+                  isSlideshow
+                    ? "Pause slideshow (Space)"
+                    : "Play slideshow (Space)"
+                }
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white/80 backdrop-blur-md transition hover:bg-white/25 hover:text-white disabled:opacity-40"
+              >
+                {isSlideshow ? (
+                  <Pause className="h-4 w-4" />
+                ) : (
+                  <Play className="h-4 w-4" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDownloadCard}
+                disabled={downloadingCard}
+                aria-label="Download this memory as a card image"
+                title="Download card image (PNG)"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white/80 backdrop-blur-md transition hover:bg-white/25 hover:text-white disabled:opacity-50"
+              >
+                {downloadingCard ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Download className="h-4 w-4" />
+                )}
+              </button>
+
+              <button
+                type="button"
                 onClick={handleDelete}
                 disabled={deleting}
                 aria-label="Delete memory"
@@ -312,10 +419,57 @@ export function PictureBookModal({
             </div>
           </header>
 
+          {/* Slideshow progress segments */}
+          {memories.length > 1 && memories.length <= 60 && (
+            <div
+              aria-hidden
+              className="relative z-20 flex gap-1 px-4 pb-1 sm:px-6"
+            >
+              {memories.map((m, i) => {
+                const isPast = i < (activeIndex ?? 0);
+                const isCurrent = i === activeIndex;
+                return (
+                  <span
+                    key={m.id}
+                    className="h-1 flex-1 overflow-hidden rounded-full bg-white/15"
+                  >
+                    {isCurrent && isSlideshow ? (
+                      <motion.span
+                        key={`slide-${activeIndex}`}
+                        className="block h-full rounded-full bg-amber-200"
+                        initial={{ width: "0%" }}
+                        animate={{ width: "100%" }}
+                        transition={{
+                          duration: SLIDESHOW_INTERVAL_MS / 1000,
+                          ease: "linear",
+                        }}
+                      />
+                    ) : (
+                      <span
+                        className={`block h-full rounded-full ${
+                          isPast || isCurrent ? "bg-white/70" : "bg-transparent"
+                        }`}
+                      />
+                    )}
+                  </span>
+                );
+              })}
+            </div>
+          )}
+
+          {downloadError && (
+            <p
+              role="alert"
+              className="relative z-20 mx-4 mt-1 rounded-xl bg-rose-500/20 px-3.5 py-2 text-xs font-medium text-rose-100 sm:mx-6"
+            >
+              {downloadError}
+            </p>
+          )}
+
           {/* Main Picture Book Spread */}
           <div className="relative z-10 flex flex-1 items-center justify-center px-4 pb-6 sm:px-12">
-            {/* Desktop Prev / Next Arrows */}
-            {hasPrev && (
+            {/* Desktop Prev / Next Arrows (hidden during slideshow) */}
+            {hasPrev && !isSlideshow && (
               <button
                 type="button"
                 onClick={goPrev}
@@ -325,7 +479,7 @@ export function PictureBookModal({
                 <ChevronLeft className="h-6 w-6" />
               </button>
             )}
-            {hasNext && (
+            {hasNext && !isSlideshow && (
               <button
                 type="button"
                 onClick={goNext}
@@ -393,7 +547,9 @@ export function PictureBookModal({
                             className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-amber-300/15 px-3 py-1 font-medium text-amber-100 transition hover:bg-amber-300/25"
                           >
                             <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-                            <span>{activeMemory.location.label}</span>
+                            <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+                              {activeMemory.location.label}
+                            </span>
                             <ExternalLink className="h-3 w-3 shrink-0 opacity-80" />
                           </a>
                         ) : (
@@ -411,7 +567,7 @@ export function PictureBookModal({
                     <div className="max-h-40 overflow-y-auto pr-1 md:max-h-64">
                       {activeMemory.thoughts ? (
                         <p
-                          className="whitespace-pre-wrap text-xl leading-relaxed text-amber-50/95 md:text-2xl"
+                          className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-xl leading-relaxed text-amber-50/95 md:text-2xl"
                           style={{ fontFamily: "var(--font-diary)" }}
                         >
                           {activeMemory.thoughts}

@@ -33,8 +33,50 @@ function parseCursor(cursorParam: string | null): {
 }
 
 /**
- * GET /api/memories?cursor=<isoDate>_<id>&limit=12
- * Returns a cursor-paginated page of lightweight memory metadata documents.
+ * Parses optional `from`/`to` date-range parameters for filtering by
+ * `capturedAt`. Accepts full ISO timestamps or date-only `YYYY-MM-DD` values
+ * (a date-only `to` is treated as the inclusive end of that day, UTC).
+ * Returns an `error` string for invalid input or an inverted range.
+ */
+function parseDateRange(
+  fromParam: string | null,
+  toParam: string | null,
+): { from?: Date; to?: Date; error?: string } {
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/;
+  let from: Date | undefined;
+  let to: Date | undefined;
+
+  if (fromParam) {
+    const parsed = new Date(
+      dateOnly.test(fromParam) ? `${fromParam}T00:00:00.000Z` : fromParam,
+    );
+    if (Number.isNaN(parsed.getTime())) {
+      return { error: "Invalid `from` date. Use an ISO date (YYYY-MM-DD)." };
+    }
+    from = parsed;
+  }
+
+  if (toParam) {
+    const parsed = new Date(
+      dateOnly.test(toParam) ? `${toParam}T23:59:59.999Z` : toParam,
+    );
+    if (Number.isNaN(parsed.getTime())) {
+      return { error: "Invalid `to` date. Use an ISO date (YYYY-MM-DD)." };
+    }
+    to = parsed;
+  }
+
+  if (from && to && from > to) {
+    return { error: "`from` date must be on or before the `to` date." };
+  }
+
+  return { from, to };
+}
+
+/**
+ * GET /api/memories?cursor=<isoDate>_<id>&limit=12&from=YYYY-MM-DD&to=YYYY-MM-DD
+ * Returns a cursor-paginated page of lightweight memory metadata documents,
+ * optionally restricted to a `capturedAt` date range (used by PDF export).
  */
 export async function GET(request: NextRequest) {
   const authError = await requireApiAuth(request);
@@ -47,16 +89,40 @@ export async function GET(request: NextRequest) {
       ? Math.max(1, Math.min(MAX_PAGE_LIMIT, Math.floor(rawLimit)))
       : DEFAULT_PAGE_LIMIT;
 
+    const range = parseDateRange(
+      searchParams.get("from"),
+      searchParams.get("to"),
+    );
+    if (range.error) {
+      return NextResponse.json({ error: range.error }, { status: 400 });
+    }
+
     const cursor = parseCursor(searchParams.get("cursor"));
 
-    const filter: Filter<MemoryDocument> = cursor
-      ? {
-          $or: [
-            { capturedAt: { $lt: cursor.capturedAt } },
-            { capturedAt: cursor.capturedAt, _id: { $lt: cursor.id } },
-          ],
-        }
-      : {};
+    const conditions: Filter<MemoryDocument>[] = [];
+    if (range.from || range.to) {
+      conditions.push({
+        capturedAt: {
+          ...(range.from ? { $gte: range.from } : {}),
+          ...(range.to ? { $lte: range.to } : {}),
+        },
+      });
+    }
+    if (cursor) {
+      conditions.push({
+        $or: [
+          { capturedAt: { $lt: cursor.capturedAt } },
+          { capturedAt: cursor.capturedAt, _id: { $lt: cursor.id } },
+        ],
+      });
+    }
+
+    const filter: Filter<MemoryDocument> =
+      conditions.length === 0
+        ? {}
+        : conditions.length === 1
+          ? conditions[0]
+          : { $and: conditions };
 
     const collection = await getMemoriesCollection();
     const docs = await collection

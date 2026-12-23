@@ -397,13 +397,28 @@ export function CaptureSheet({ open, onClose, onCreated }: CaptureSheetProps) {
 
                 {/* Thoughts Input */}
                 <div>
-                  <label
-                    htmlFor="thoughts"
-                    className="mb-1.5 block text-xs font-medium uppercase tracking-wider"
-                    style={{ color: "var(--ink-muted)" }}
-                  >
-                    Thoughts
-                  </label>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <label
+                      htmlFor="thoughts"
+                      className="block text-xs font-medium uppercase tracking-wider"
+                      style={{ color: "var(--ink-muted)" }}
+                    >
+                      Thoughts{" "}
+                      <span className="normal-case">(optional)</span>
+                    </label>
+                    <span
+                      aria-live="polite"
+                      className="text-[11px] tabular-nums"
+                      style={{
+                        color:
+                          thoughts.length >= 1800
+                            ? "#e11d48"
+                            : "var(--ink-muted)",
+                      }}
+                    >
+                      {thoughts.length} / 2000
+                    </span>
+                  </div>
                   <textarea
                     id="thoughts"
                     rows={3}
