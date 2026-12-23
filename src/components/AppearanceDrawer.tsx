@@ -3,7 +3,9 @@
 import { FormEvent, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  Archive,
   Check,
+  Download,
   KeyRound,
   LayoutGrid,
   Loader2,
@@ -52,6 +54,43 @@ export function AppearanceDrawer({ open, onClose }: AppearanceDrawerProps) {
   const [pwdSaving, setPwdSaving] = useState(false);
   const [pwdError, setPwdError] = useState<string | null>(null);
   const [pwdSuccess, setPwdSuccess] = useState<string | null>(null);
+
+  const [exportingZip, setExportingZip] = useState(false);
+  const [zipError, setZipError] = useState<string | null>(null);
+  const [zipSuccess, setZipSuccess] = useState<string | null>(null);
+
+  async function handleExportZip() {
+    if (exportingZip) return;
+    setExportingZip(true);
+    setZipError(null);
+    setZipSuccess(null);
+
+    try {
+      const res = await fetch("/api/export/zip");
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Could not export diary backup.");
+      }
+
+      const blob = await res.blob();
+      const today = new Date().toISOString().slice(0, 10);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `keepsake-backup-${today}.zip`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setZipSuccess("Backup downloaded.");
+    } catch (err) {
+      setZipError(
+        err instanceof Error ? err.message : "Failed to export backup.",
+      );
+    } finally {
+      setExportingZip(false);
+    }
+  }
 
   async function handleChangePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -462,6 +501,63 @@ export function AppearanceDrawer({ open, onClose }: AppearanceDrawerProps) {
                     )}
                   </button>
                 </form>
+              </section>
+
+              {/* Full Data Backup — Export as ZIP */}
+              <section
+                className="border-t pt-5"
+                style={{ borderColor: "var(--border-warm)" }}
+              >
+                <span
+                  className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider"
+                  style={{ color: "var(--ink-muted)" }}
+                >
+                  <Archive className="h-3.5 w-3.5" />
+                  Export Diary Data
+                </span>
+                <p
+                  className="mb-3 text-xs leading-relaxed"
+                  style={{ color: "var(--ink-muted)" }}
+                >
+                  Download all your memories (JSON metadata and full-resolution
+                  photos) in a single ZIP archive.
+                </p>
+
+                {zipError && (
+                  <p className="mb-2.5 rounded-xl bg-rose-500/15 px-3 py-2 text-xs font-medium text-rose-600">
+                    {zipError}
+                  </p>
+                )}
+
+                {zipSuccess && (
+                  <p className="mb-2.5 rounded-xl bg-emerald-500/15 px-3 py-2 text-xs font-medium text-emerald-700">
+                    {zipSuccess}
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => void handleExportZip()}
+                  disabled={exportingZip}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium shadow-sm transition hover:opacity-90 disabled:opacity-60"
+                  style={{
+                    backgroundColor: "var(--surface-card)",
+                    borderColor: "var(--border-warm)",
+                    color: "var(--ink-primary)",
+                  }}
+                >
+                  {exportingZip ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Preparing ZIP...
+                    </>
+                  ) : (
+                    <>
+                      <Download className="h-3.5 w-3.5" />
+                      Export All Data (.zip)
+                    </>
+                  )}
+                </button>
               </section>
             </div>
 

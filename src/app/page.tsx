@@ -505,6 +505,24 @@ export default function TimelinePage() {
         )}
       </main>
 
+      <footer className="mx-auto max-w-5xl px-4 pb-4 pt-2 text-center sm:px-6">
+        <p
+          className="text-xs"
+          style={{ color: "var(--ink-muted)" }}
+        >
+          Made with care by{" "}
+          <span
+            className="text-lg leading-none"
+            style={{
+              color: "var(--accent-primary)",
+              fontFamily: "var(--font-hand)",
+            }}
+          >
+            Ak
+          </span>
+        </p>
+      </footer>
+
       {/* Floating Quick Capture `+` Button */}
       <motion.button
         type="button"
