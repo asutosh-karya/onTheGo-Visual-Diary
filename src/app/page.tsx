@@ -505,7 +505,10 @@ export default function TimelinePage() {
         )}
       </main>
 
-      <footer className="mx-auto max-w-5xl px-4 pb-4 pt-2 text-center sm:px-6">
+      <footer
+        className="fixed inset-x-0 bottom-0 z-30 border-t glass-surface px-4 py-2 text-center sm:px-6"
+        style={{ borderColor: "var(--border-warm)" }}
+      >
         <p
           className="text-xs"
           style={{ color: "var(--ink-muted)" }}
@@ -530,7 +533,7 @@ export default function TimelinePage() {
         whileTap={{ scale: 0.94 }}
         onClick={() => setCaptureOpen(true)}
         aria-label="Capture new memory"
-        className="fixed bottom-6 right-6 z-40 flex h-14 w-14 items-center justify-center rounded-full shadow-xl transition hover:opacity-95 sm:bottom-8 sm:right-8"
+        className="fixed bottom-14 right-6 z-40 flex h-14 w-14 items-center justify-center rounded-full shadow-xl transition hover:opacity-95 sm:bottom-16 sm:right-8"
         style={{
           backgroundColor: "var(--accent-primary)",
           color: "var(--accent-contrast)",
