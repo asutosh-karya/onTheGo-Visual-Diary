@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { motion, AnimatePresence, type PanInfo } from "framer-motion";
 import {
   X,
@@ -207,6 +213,46 @@ export function PictureBookModal({
     };
   }, [activeMemory]);
 
+  // Preload & decode adjacent slides so slideshow/swipe transitions are instant
+  useEffect(() => {
+    if (!isOpen || activeIndex === null || memories.length < 2) return;
+    const nextIdx = activeIndex >= memories.length - 1 ? 0 : activeIndex + 1;
+    const prevIdx = activeIndex > 0 ? activeIndex - 1 : null;
+    const hashes = Array.from(
+      new Set(
+        [memories[nextIdx]?.pictureHash, prevIdx !== null ? memories[prevIdx]?.pictureHash : null].filter(
+          (h): h is string => Boolean(h && h !== activeMemory?.pictureHash),
+        ),
+      ),
+    );
+    if (hashes.length === 0) return;
+
+    let cancelled = false;
+    const acquiredHashes: string[] = [];
+
+    for (const hash of hashes) {
+      acquirePictureBlobUrl(hash).then((url) => {
+        if (cancelled) {
+          if (url) releasePictureBlobUrl(hash);
+          return;
+        }
+        if (url) {
+          acquiredHashes.push(hash);
+          const pre = new Image();
+          pre.src = url;
+          pre.decode().catch(() => {});
+        }
+      });
+    }
+
+    return () => {
+      cancelled = true;
+      for (const hash of acquiredHashes) {
+        releasePictureBlobUrl(hash);
+      }
+    };
+  }, [isOpen, activeIndex, memories, activeMemory?.pictureHash]);
+
   // Smooth audio fade-in & playback when switching memories
   useEffect(() => {
     const audio = audioRef.current;
@@ -333,12 +379,12 @@ export function PictureBookModal({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.7 }}
+            transition={{ duration: 0.35 }}
             aria-hidden
             className="pointer-events-none absolute inset-0 overflow-hidden"
           >
             <div
-              className="absolute -inset-24 opacity-65 blur-3xl animate-ambient-drift"
+              className="absolute inset-0 opacity-75"
               style={{
                 background: `radial-gradient(circle at 25% 25%, ${activeMemory.palette.accent}, transparent 60%), radial-gradient(circle at 75% 75%, ${activeMemory.palette.dominant}, #0c0a09 75%)`,
               }}
@@ -436,9 +482,9 @@ export function PictureBookModal({
                     {isCurrent && isSlideshow ? (
                       <motion.span
                         key={`slide-${activeIndex}`}
-                        className="block h-full rounded-full bg-amber-200"
-                        initial={{ width: "0%" }}
-                        animate={{ width: "100%" }}
+                        className="block h-full w-full origin-left rounded-full bg-amber-200 will-change-transform"
+                        initial={{ scaleX: 0 }}
+                        animate={{ scaleX: 1 }}
                         transition={{
                           duration: SLIDESHOW_INTERVAL_MS / 1000,
                           ease: "linear",
@@ -490,24 +536,38 @@ export function PictureBookModal({
               </button>
             )}
 
-            <AnimatePresence mode="wait" initial={false} custom={direction}>
+            <AnimatePresence mode="popLayout" initial={false} custom={direction}>
               <motion.article
                 key={activeMemory.id}
-                layoutId={`memory-card-${activeMemory.id}`}
                 custom={direction}
-                initial={{ opacity: 0, x: direction >= 0 ? 50 : -50, scale: 0.98 }}
-                animate={{ opacity: 1, x: 0, scale: 1 }}
-                exit={{ opacity: 0, x: direction >= 0 ? -50 : 50, scale: 0.98 }}
-                transition={{ type: "spring", stiffness: 280, damping: 28 }}
+                initial={{ opacity: 0, x: direction >= 0 ? "18%" : "-18%" }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: direction >= 0 ? "-18%" : "18%" }}
+                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
                 drag="x"
                 dragConstraints={{ left: 0, right: 0 }}
                 dragElastic={0.18}
                 onDragEnd={handleDragEnd}
-                className="grid w-full max-w-4xl grid-cols-1 overflow-hidden rounded-3xl border border-white/15 glass-dark shadow-2xl md:grid-cols-12"
+                className="paper-page relative grid max-h-[84dvh] w-full max-w-5xl grid-cols-1 overflow-y-auto overflow-x-hidden rounded-md shadow-[0_30px_80px_-20px_rgba(0,0,0,0.75)] will-change-transform md:grid-cols-2"
               >
-                {/* Left Page: Photo */}
+                {/* Centre fold between the two pages */}
                 <div
-                  className="relative aspect-[4/5] max-h-[54dvh] w-full overflow-hidden md:col-span-7 md:aspect-auto md:max-h-[76dvh] md:min-h-[480px]"
+                  aria-hidden
+                  className="pointer-events-none absolute inset-y-0 left-1/2 hidden w-24 -translate-x-1/2 bg-gradient-to-r from-transparent via-[#5a3c23]/25 to-transparent md:block"
+                />
+
+                {/* Left Page: taped Polaroid */}
+                <div className="flex items-center justify-center px-7 pb-3 pt-8 md:p-12">
+                <div className="relative w-full -rotate-2 bg-[#fffefb] p-3 pb-3 shadow-[0_14px_34px_-10px_rgba(58,36,20,0.5)] md:p-4 md:pb-4">
+                <span
+                  aria-hidden
+                  className="washi-tape absolute -top-3 left-1/2 z-10 h-7 w-28 -translate-x-1/2 rotate-2"
+                  style={
+                    { "--tape": activeMemory.palette.accent } as CSSProperties
+                  }
+                />
+                <div
+                  className="relative aspect-square max-h-[36dvh] w-full overflow-hidden md:max-h-[56dvh]"
                   style={{ backgroundColor: activeMemory.palette.dominant }}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -527,54 +587,65 @@ export function PictureBookModal({
                         "Keepsake memory"
                       }
                       onLoad={() => setImageLoaded(true)}
-                      className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${
+                      className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-200 ${
                         imageLoaded ? "opacity-100" : "opacity-0"
                       }`}
                     />
                   )}
                 </div>
+                <p
+                  className="pt-3 text-center text-2xl leading-none text-[#3a2a20]"
+                  style={{ fontFamily: "var(--font-hand)" }}
+                >
+                  {new Date(activeMemory.capturedAt).toLocaleDateString(
+                    undefined,
+                    { month: "long", day: "numeric", year: "numeric" },
+                  )}
+                </p>
+                </div>
+                </div>
 
-                {/* Right Page: Story, Stamp & Floating Music Pill */}
-                <div className="flex flex-col justify-between p-6 md:col-span-5 md:p-8">
+                {/* Right Page: Story, Stamp & Music Pill */}
+                <div className="flex flex-col justify-between p-6 md:p-12">
                   <div className="space-y-4">
-                    <div className="space-y-2 text-xs text-white/75">
+                    <div className="space-y-2 text-xs text-[#7a6252]">
                       {activeMemory.location?.label &&
                         (mapsUrl ? (
                           <a
                             href={mapsUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-amber-300/15 px-3 py-1 font-medium text-amber-100 transition hover:bg-amber-300/25"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-[#b85c3c]/30 bg-[#b85c3c]/10 px-3 py-1 font-medium text-[#8f4329] transition hover:bg-[#b85c3c]/20"
                           >
-                            <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                            <MapPin className="h-3.5 w-3.5 shrink-0" />
                             <span className="min-w-0 break-words [overflow-wrap:anywhere]">
                               {activeMemory.location.label}
                             </span>
                             <ExternalLink className="h-3 w-3 shrink-0 opacity-80" />
                           </a>
                         ) : (
-                          <p className="inline-flex items-center gap-1.5 font-medium text-white/90">
-                            <MapPin className="h-3.5 w-3.5 text-amber-300" />
+                          <p className="inline-flex items-center gap-1.5 font-medium">
+                            <MapPin className="h-3.5 w-3.5" />
                             {activeMemory.location.label}
                           </p>
                         ))}
                       <p className="flex items-center gap-1.5">
-                        <Calendar className="h-3.5 w-3.5 text-white/50" />
+                        <Calendar className="h-3.5 w-3.5" />
                         {formatFullDate(activeMemory.capturedAt)}
                       </p>
                     </div>
 
-                    <div className="max-h-40 overflow-y-auto pr-1 md:max-h-64">
+                    <div className="scroll-hint max-h-40 overflow-y-auto pr-1 md:max-h-64">
                       {activeMemory.thoughts ? (
                         <p
-                          className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-xl leading-relaxed text-amber-50/95 md:text-2xl"
+                          className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-xl leading-relaxed text-[#3a2a20] md:text-2xl"
                           style={{ fontFamily: "var(--font-diary)" }}
                         >
                           {activeMemory.thoughts}
                         </p>
                       ) : (
                         <p
-                          className="text-lg italic text-white/45"
+                          className="text-lg italic text-[#8a7363]"
                           style={{ fontFamily: "var(--font-diary)" }}
                         >
                           A quiet moment captured in time.
@@ -585,7 +656,7 @@ export function PictureBookModal({
 
                   {/* Floating Glassmorphic Music Pill */}
                   {activeMemory.song && (
-                    <div className="mt-6 flex items-center justify-between gap-3 rounded-2xl border border-white/15 bg-white/10 p-3 backdrop-blur-md">
+                    <div className="mt-6 flex items-center justify-between gap-3 rounded-2xl bg-[#3a2a20] p-3 shadow-md">
                       <div className="flex min-w-0 items-center gap-3">
                         {/* Rotating Vinyl / Album Art */}
                         <div

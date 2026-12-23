@@ -50,8 +50,66 @@
     -webkit-backdrop-filter: blur(18px);
   }
 
-  /* Dark frosted-glass surface used by the Picture Book spread */
-  .glass-dark {
-    @apply bg-stone-950/60 backdrop-blur-xl;
+  /* Cream scrapbook paper used by the open Picture Book */
+  .paper-page {
+    color: #3a2a20;
+    background-color: #fbf4e6;
+    background-image:
+      radial-gradient(rgba(140, 105, 70, 0.1) 0.8px, transparent 1px),
+      radial-gradient(rgba(140, 105, 70, 0.07) 0.7px, transparent 1px);
+    background-position: 0 0, 7px 11px;
+    background-size: 17px 19px, 23px 29px;
+  }
+
+  /* Shades the top/bottom edge only while more text can be scrolled that way:
+     the cream covers scroll with the text and hide the fixed shadows at the ends. */
+  .scroll-hint {
+    background:
+      linear-gradient(#fbf4e6 40%, transparent) top / 100% 36px no-repeat local,
+      linear-gradient(transparent, #fbf4e6 60%) bottom / 100% 36px no-repeat local,
+      linear-gradient(rgba(90, 60, 35, 0.22), transparent) top / 100% 14px no-repeat scroll,
+      linear-gradient(transparent, rgba(90, 60, 35, 0.22)) bottom / 100% 14px no-repeat scroll;
+  }
+
+  /* Semi-transparent striped washi tape; colour comes from `--tape` */
+  .washi-tape {
+    background-color: color-mix(in srgb, var(--tape, #dba57a) 55%, transparent);
+    background-image: repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.3) 0 5px,
+      transparent 5px 12px
+    );
+    box-shadow: 0 1px 3px rgba(58, 36, 20, 0.16);
+  }
+
+  /* Photo pins on the memory map */
+  .memory-pin {
+    position: relative;
+    width: 52px;
+    height: 60px;
+    padding: 4px 4px 12px;
+    background: #fffefb;
+    border-radius: 3px;
+    box-shadow: 0 5px 14px rgba(40, 24, 12, 0.4);
+    transform: rotate(-3deg);
+  }
+
+  .memory-pin img {
+    width: 44px;
+    height: 44px;
+    object-fit: cover;
+  }
+
+  .memory-pin span {
+    position: absolute;
+    top: -9px;
+    right: -9px;
+    min-width: 22px;
+    padding: 0 6px;
+    border-radius: 11px;
+    background: #b85c3c;
+    color: #fff;
+    font: 600 12px/22px var(--font-sans), sans-serif;
+    text-align: center;
   }
 }

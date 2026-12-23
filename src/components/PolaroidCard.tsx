@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { motion } from "framer-motion";
 import { Download, ExternalLink, Loader2, MapPin, Music, X } from "lucide-react";
 import { buildGoogleMapsUrl } from "@/lib/geocoding";
@@ -92,13 +92,12 @@ export default function PolaroidCard({
     };
   }, [isNearViewport, memory.pictureHash]);
 
-  const subtleTilt =
-    cardDesign === "polaroid" || cardDesign === "vintage"
-      ? index % 3 === 0
-        ? -0.65
-        : index % 3 === 1
-          ? 0.55
-          : -0.25
+  const isPolaroid = cardDesign === "polaroid";
+  // Hand-placed look: each card gets a stable tilt and tape angle.
+  const subtleTilt = isPolaroid
+    ? [-1.6, 1.2, -0.7, 1.7, -1.1][index % 5]
+    : cardDesign === "vintage"
+      ? [-0.65, 0.55, -0.25][index % 3]
       : 0;
 
   const formattedDate = DATE_FORMATTER.format(new Date(memory.capturedAt));
@@ -168,9 +167,22 @@ export default function PolaroidCard({
             ? "rounded-2xl border p-2.5 shadow-[0_14px_34px_-16px_rgba(20,14,10,0.45)]"
             : isVintage
               ? "rounded-xl border p-3 pb-4 shadow-[0_14px_32px_-16px_rgba(52,35,23,0.22)]"
-              : "rounded-2xl border p-3 pb-4 shadow-[0_12px_32px_-16px_rgba(52,35,23,0.18)] hover:shadow-[0_20px_42px_-16px_rgba(52,35,23,0.26)]"
+              : `rounded-[3px] border shadow-[0_2px_4px_rgba(52,35,23,0.10),0_18px_34px_-14px_rgba(52,35,23,0.34)] hover:shadow-[0_3px_6px_rgba(52,35,23,0.12),0_28px_46px_-16px_rgba(52,35,23,0.42)] ${
+                  isCompact ? "p-2 pb-4" : "p-3.5 pb-7"
+                }`
       }`}
     >
+      {/* Washi tape tinted from the photo's own palette */}
+      {isPolaroid && (
+        <span
+          aria-hidden
+          className={`washi-tape pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 ${
+            isCompact ? "-top-2 h-4 w-14" : "-top-3 h-6 w-24"
+          } ${index % 2 === 0 ? "rotate-2" : "-rotate-3"}`}
+          style={{ "--tape": memory.palette.accent } as CSSProperties}
+        />
+      )}
+
       {/* Scrapbook decorative tape */}
       {isVintage && (
         <span
@@ -203,7 +215,7 @@ export default function PolaroidCard({
             ? "rounded-none"
             : isVintage
               ? "rounded-md ring-1 ring-black/10"
-              : "rounded-xl"
+              : "rounded-[2px] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.12)]"
         }`}
         style={{
           background: `linear-gradient(135deg, ${memory.palette.dominant}, ${memory.palette.accent})`,
@@ -280,7 +292,13 @@ export default function PolaroidCard({
       </div>
 
       {/* Card Footer: Date, Google Maps Location Link & Thought Snippet */}
-      <div className={`${isMinimal ? "p-3.5" : "mt-3 px-1"} space-y-1.5`}>
+      <div
+        className={
+          isPolaroid
+            ? "mt-4 flex flex-col-reverse gap-2 px-1 text-center"
+            : `${isMinimal ? "p-3.5" : "mt-3 px-1"} space-y-1.5`
+        }
+      >
         <div
           className="flex items-center justify-between gap-2 text-[11px] font-medium"
           style={{ color: isFilmstrip ? "#B5A598" : "var(--ink-muted)" }}

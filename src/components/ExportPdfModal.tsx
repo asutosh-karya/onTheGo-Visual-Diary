@@ -34,8 +34,9 @@ async function fetchMemoriesInRange(
 
   for (;;) {
     const params = new URLSearchParams({ limit: "24" });
-    if (from) params.set("from", from);
-    if (to) params.set("to", to);
+    // Send local day boundaries; a bare date would be read as a UTC day.
+    if (from) params.set("from", new Date(`${from}T00:00:00`).toISOString());
+    if (to) params.set("to", new Date(`${to}T23:59:59.999`).toISOString());
     if (cursor) params.set("cursor", cursor);
 
     const res = await fetch(`/api/memories?${params.toString()}`);

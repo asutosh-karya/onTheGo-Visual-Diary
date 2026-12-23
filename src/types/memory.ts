@@ -78,6 +78,14 @@ export interface PaginatedMemoriesResponse {
   hasMore: boolean;
 }
 
+/** Response of `GET /api/memories/map`. */
+export interface MapMemoriesResponse {
+  /** Memories with GPS coordinates. */
+  items: Memory[];
+  /** Memories with a place name but no coordinates. */
+  unplacedCount: number;
+}
+
 export interface SongSearchResult {
   trackId: string;
   title: string;

@@ -16,6 +16,7 @@ import {
   Palette,
   Play,
   FileDown,
+  Map as MapIcon,
 } from "lucide-react";
 import PolaroidCard from "@/components/PolaroidCard";
 import { usePreferences } from "@/components/PreferencesProvider";
@@ -49,6 +50,11 @@ const FirstTimeSetupModal = dynamic(
   { ssr: false },
 );
 
+const MemoryMapModal = dynamic(
+  () => import("@/components/MemoryMapModal").then((m) => m.MemoryMapModal),
+  { ssr: false },
+);
+
 const ExportPdfModal = dynamic(
   () => import("@/components/ExportPdfModal").then((m) => m.ExportPdfModal),
   { ssr: false },
@@ -76,6 +82,10 @@ export default function TimelinePage() {
   const [captureOpen, setCaptureOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [mapRefreshKey, setMapRefreshKey] = useState(0);
+  // Set when the book was opened from the map; otherwise it shows the timeline.
+  const [mapBook, setMapBook] = useState<Memory[] | null>(null);
   const [bookAutoPlay, setBookAutoPlay] = useState(false);
   const [needsCredentialSetup, setNeedsCredentialSetup] = useState(false);
   const [activeBookIndex, setActiveBookIndex] = useState<number | null>(null);
@@ -167,8 +177,12 @@ export default function TimelinePage() {
   }
 
   function handleDeleted(id: string) {
-    const next = memories.filter((m) => m.id !== id);
-    setMemories(next);
+    setMemories((prev) => prev.filter((m) => m.id !== id));
+    const next = (mapBook ?? memories).filter((m) => m.id !== id);
+    if (mapBook) {
+      setMapBook(next.length > 0 ? next : null);
+      setMapRefreshKey((key) => key + 1);
+    }
     setActiveBookIndex((current) => {
       if (current === null || next.length === 0) return null;
       return Math.min(current, next.length - 1);
@@ -184,6 +198,7 @@ export default function TimelinePage() {
   function handleCloseBook() {
     setActiveBookIndex(null);
     setBookAutoPlay(false);
+    setMapBook(null);
   }
 
   const deckContainerClass =
@@ -202,10 +217,10 @@ export default function TimelinePage() {
         className="sticky top-0 z-30 border-b glass-surface"
         style={{ borderColor: "var(--border-warm)" }}
       >
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-2.5">
             <div
-              className="flex h-9 w-9 items-center justify-center rounded-xl shadow-sm"
+              className="hidden h-9 w-9 items-center justify-center rounded-xl shadow-sm sm:flex"
               style={{
                 backgroundColor: "var(--accent-primary)",
                 color: "var(--accent-contrast)",
@@ -218,7 +233,7 @@ export default function TimelinePage() {
                 Keepsake
               </h1>
               <p
-                className="mt-0.5 text-[11px]"
+                className="mt-0.5 hidden text-[11px] sm:block"
                 style={{ color: "var(--ink-muted)" }}
               >
                 Warm visual diary
@@ -226,7 +241,7 @@ export default function TimelinePage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 sm:gap-2">
             {health && health.storage.warning && (
               <span
                 title={`Free MongoDB bucket at ${health.storage.usedPercent}% capacity`}
@@ -247,7 +262,7 @@ export default function TimelinePage() {
                   : "Switch to Warm Light mode"
               }
               aria-label="Toggle light and dark mode"
-              className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition hover:opacity-85"
+              className="inline-flex items-center gap-1.5 rounded-full border px-2 py-1.5 text-xs sm:px-3 font-medium transition hover:opacity-85"
               style={{
                 backgroundColor: "var(--surface-card)",
                 borderColor: "var(--border-warm)",
@@ -274,7 +289,7 @@ export default function TimelinePage() {
               disabled={memories.length < 2}
               title="Play a slideshow of your memories in Picture Book mode"
               aria-label="Play slideshow"
-              className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition hover:opacity-85 disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-full border px-2 py-1.5 text-xs sm:px-3 font-medium transition hover:opacity-85 disabled:opacity-40"
               style={{
                 backgroundColor: "var(--surface-card)",
                 borderColor: "var(--border-warm)",
@@ -285,13 +300,30 @@ export default function TimelinePage() {
               <span className="hidden sm:inline">Slideshow</span>
             </button>
 
+            {/* Memory Map Button */}
+            <button
+              type="button"
+              onClick={() => setMapOpen(true)}
+              title="See your memories on a map"
+              aria-label="Open memory map"
+              className="inline-flex items-center gap-1.5 rounded-full border px-2 py-1.5 text-xs sm:px-3 font-medium transition hover:opacity-85"
+              style={{
+                backgroundColor: "var(--surface-card)",
+                borderColor: "var(--border-warm)",
+                color: "var(--ink-primary)",
+              }}
+            >
+              <MapIcon className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Map</span>
+            </button>
+
             {/* Picture Book PDF Export Button */}
             <button
               type="button"
               onClick={() => setExportOpen(true)}
               title="Download a Picture Book PDF for a date range"
               aria-label="Download Picture Book PDF"
-              className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition hover:opacity-85"
+              className="inline-flex items-center gap-1.5 rounded-full border px-2 py-1.5 text-xs sm:px-3 font-medium transition hover:opacity-85"
               style={{
                 backgroundColor: "var(--surface-card)",
                 borderColor: "var(--border-warm)",
@@ -308,7 +340,7 @@ export default function TimelinePage() {
               onClick={() => setAppearanceOpen(true)}
               title="Customize theme, cards, layout & font"
               aria-label="Customize diary appearance"
-              className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition hover:opacity-85"
+              className="inline-flex items-center gap-1.5 rounded-full border px-2 py-1.5 text-xs sm:px-3 font-medium transition hover:opacity-85"
               style={{
                 backgroundColor: "var(--accent-soft)",
                 borderColor: "var(--border-warm)",
@@ -324,7 +356,7 @@ export default function TimelinePage() {
               onClick={handleLogout}
               title="Sign out"
               aria-label="Sign out"
-              className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition hover:opacity-85"
+              className="inline-flex items-center gap-1.5 rounded-full border px-2 py-1.5 text-xs sm:px-3 font-medium transition hover:opacity-85"
               style={{
                 backgroundColor: "var(--surface-card)",
                 borderColor: "var(--border-warm)",
@@ -493,8 +525,20 @@ export default function TimelinePage() {
 
       <ExportPdfModal open={exportOpen} onClose={() => setExportOpen(false)} />
 
+      {mapOpen && (
+        <MemoryMapModal
+          onClose={() => setMapOpen(false)}
+          onOpenBook={(items, index) => {
+            setMapBook(items);
+            setActiveBookIndex(index);
+          }}
+          bookOpen={activeBookIndex !== null}
+          refreshKey={mapRefreshKey}
+        />
+      )}
+
       <PictureBookModal
-        memories={memories}
+        memories={mapBook ?? memories}
         activeIndex={activeBookIndex}
         autoPlayOnOpen={bookAutoPlay}
         onChangeIndex={(idx) => setActiveBookIndex(idx)}
