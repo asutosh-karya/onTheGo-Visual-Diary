@@ -112,4 +112,13 @@
     font: 600 12px/22px var(--font-sans), sans-serif;
     text-align: center;
   }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
 }
